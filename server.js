@@ -100,12 +100,6 @@ app.post("/create-order", async (req, res) => {
   }
 });
 
-const PORT = process.env.PORT || 3000;
-
-app.listen(PORT, () => {
-  console.log("Mind Store Backend running on port " + PORT);
-});
-
 app.get("/verify-payment/:order_id", async (req, res) => {
   try {
     const orderId = req.params.order_id;
@@ -167,3 +161,52 @@ app.get("/verify-payment/:order_id", async (req, res) => {
     });
   }
 });
+
+app.get("/checkout", (req, res) => {
+  res.setHeader("Content-Type", "text/html");
+
+  res.send(`<!DOCTYPE html>
+<html>
+<head>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mind Store Payment</title>
+  <script src="https://sdk.cashfree.com/js/v3/cashfree.js"></script>
+</head>
+<body style="font-family:Arial;text-align:center;padding:40px">
+  <h2>Mind Store</h2>
+  <p>Secure Cashfree Payment</p>
+  <button id="pay" style="padding:15px 30px">
+    Pay Now
+  </button>
+  <p id="message"></p>
+
+  <script>
+    const sessionId =
+      new URLSearchParams(location.search).get("session_id");
+
+    document.getElementById("pay").onclick = async () => {
+      if (!sessionId) {
+        document.getElementById("message").textContent =
+          "Invalid payment session.";
+        return;
+      }
+
+      try {
+        const cashfree = Cashfree({ mode: "sandbox" });
+
+        await cashfree.checkout({
+          paymentSessionId: sessionId,
+          redirectTarget: "_self"
+        });
+      } catch (error) {
+        document.getElementById("message").textContent =
+          "Payment could not be started. Please try again.";
+      }
+    };
+  </script>
+</body>
+</html>`);
+});
+
+
+const PORT = process.env.PORT || 3000;
