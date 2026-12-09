@@ -105,3 +105,65 @@ const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => {
   console.log("Mind Store Backend running on port " + PORT);
 });
+
+app.get("/verify-payment/:order_id", async (req, res) => {
+  try {
+    const orderId = req.params.order_id;
+
+    if (!/^MS_[0-9]+$/.test(orderId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid Order ID"
+      });
+    }
+
+    const response = await fetch(
+      "https://sandbox.cashfree.com/pg/orders/" +
+      encodeURIComponent(orderId) + "/payments",
+      {
+        method: "GET",
+        headers: {
+          "x-client-id": process.env.CASHFREE_CLIENT_ID,
+          "x-client-secret": process.env.CASHFREE_CLIENT_SECRET,
+          "x-api-version": "2025-01-01",
+          "Accept": "application/json"
+        }
+      }
+    );
+
+    const payments = await response.json();
+
+    if (!response.ok) {
+      return res.status(502).json({
+        success: false,
+        message: "Could not verify payment"
+      });
+    }
+
+    const list = Array.isArray(payments) ? payments : [];
+
+    let status = "NOT_PAID";
+
+    if (list.some(p => p.payment_status === "SUCCESS")) {
+      status = "PAID";
+    } else if (list.some(p => p.payment_status === "PENDING")) {
+      status = "PENDING";
+    } else if (list.some(p => p.payment_status === "FAILED")) {
+      status = "FAILED";
+    }
+
+    return res.json({
+      success: true,
+      order_id: orderId,
+      payment_status: status
+    });
+
+  } catch (error) {
+    console.error("Payment verification error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Verification server error"
+    });
+  }
+});
